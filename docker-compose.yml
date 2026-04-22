@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: stocklite_db
+    environment:
+      POSTGRES_DB: stocklite_db
+      POSTGRES_USER: stocklite
+      POSTGRES_PASSWORD: stocklite123
+    ports:
+      - "5434:5432"
+    volumes:
+      - stocklite_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stocklite -d stocklite_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: stocklite_backend
+    ports:
+      - "8083:8083"
+    environment:
+      DB_USER: stocklite
+      DB_PASSWORD: stocklite123
+      JWT_SECRET: stocklite-super-secret-2024
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/stocklite_db
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    image: node:20-alpine
+    container_name: stocklite_frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "5173:5173"
+    command: sh -c "npm install && npm run dev -- --host"
+    depends_on:
+      - backend
+
+volumes:
+  stocklite_data:
